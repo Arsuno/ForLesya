@@ -1,0 +1,8 @@
+.idea/
+tmp/
+gift/
+.dev.vars*
+.env*
+.wrangler/
+node_modules/
+*.exe
