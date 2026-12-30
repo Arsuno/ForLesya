@@ -1,7 +1,9 @@
-Лай мопса — фрагмент Pug Barking, WhyNickk, Freesound, CC0 1.0.
+Лай мопса — фрагмент Pug Barking, WhyNickk, Freesound, CC0 1.0. В poshik-bark.wav понижены тон и темп записи.
 https://freesound.org/people/WhyNickk/sounds/819516/
 https://creativecommons.org/publicdomain/zero/1.0/
 
-Музыка и звуки шагов созданы в Sound. Новые иллюстрации созданы в ImageGen.
-WinterSigns.ttf содержит изменённые строчные ъ, ы и ь шрифта Pixelify Sans.
-Copyright 2021 The Pixelify Sans Project Authors. SIL OFL 1.1, см. ../fonts/PixelifySans-OFL.txt.
+Музыка, хруст снега, щелчок, поцелуй и звук уворачивания кнопки созданы в Sound. Новые иллюстрации созданы в ImageGen.
+Видеоряд для ноутбука (laptop.mp4) взят из https://ru.pinterest.com/pin/650840583700625081/
+Видеоряд со щенком (pasta.mp4) взят из https://ru.pinterest.com/pin/954622452285349350/
+Вместо аудиодорожек роликов в спальне продолжает звучать музыка открытки.
+Шрифты Russo One, Manrope и Marck Script распространяются по SIL OFL 1.1. Лицензии находятся в ../fonts/.

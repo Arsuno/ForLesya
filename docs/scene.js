@@ -27,8 +27,8 @@ const scene = (() => {
   const mod = n => n - Math.floor(n);
   const stride = .56;
   const runFrame = t => [0, 2, 1][Math.floor(mod(t/stride)*3)];
-  let screen, mode, start, last = 0, flight = 0, shake = 0, step = -1;
-  let w, h, room, ball, snowSound = () => {};
+  let screen, mode, start, last = 0, flight = 0, passage, lastCue;
+  let w, h, room, ball, playSound = () => {};
 
   function resize() {
     w = window.innerWidth;
@@ -41,7 +41,7 @@ const scene = (() => {
     }
     if (screen !== "room") return;
     const bed = $("bedroom");
-    const vertical = matchMedia("(max-aspect-ratio:1/1)").matches;
+    const vertical = matchMedia("(max-aspect-ratio:5/4)").matches;
     const strings = vertical ? [.105,.186,.266,.367,.448,.55,.613,.665] :
       [.135,.151,.209,.257,.303,.379,.387,.448,.481,.512,.544,.592];
     bed.querySelectorAll(".light").forEach(el => el.remove());
@@ -73,11 +73,6 @@ const scene = (() => {
   function snowfall(t) {
     fx.fillStyle = "#fff";
     const inside = screen==="room";
-    // Снег и стекло следуют одной и той же камере, включая промежуточные кадры.
-    if (inside && shake) {
-      room = $("bedroom").querySelector(".window").getBoundingClientRect();
-      ball = $("globe").getBoundingClientRect();
-    }
     const count = Math.min(260, Math.round(65+w*h/8500));
     const area = inside ? room : {x:0,y:0,width:w,height:h};
     if (inside) {
@@ -94,26 +89,45 @@ const scene = (() => {
     }
     if (inside) {
       fx.restore();
-      const p = shake ? clamp((performance.now()-shake)/1860) : 0;
-      const r = ball.width*.46;
-      const x = ball.x+ball.width/2, y = ball.y+ball.height*.42;
-      fx.save();
-      fx.beginPath();
-      fx.arc(x,y,r,0,Math.PI*2);
-      fx.clip();
-      // Нижняя часть стекла утоплена в деревянную подставку.
-      fx.beginPath();
-      fx.rect(ball.x,ball.y,ball.width,ball.height*.735);
-      fx.clip();
-      for(let i=0;i<48+p*198;i++){
-        const [u,v,z]=snow[i];
-        const radius = r*Math.sqrt(v);
-        const angle = 6.28*u+t*.48+p*p*(6+z*7);
-        flake(x+Math.cos(angle)*radius,y+Math.sin(angle)*radius,1+z*1.6+p*p*z*12,.45+.54*z);
-      }
-      fx.restore();
+      globeSnow(t);
     }
     fx.globalAlpha = 1;
+  }
+
+  function globeSnow(t) {
+    // Комната неподвижна. Глубину создают снежинки и свет, расходящиеся из стекла.
+    const p = passage?.effect.getComputedTiming().progress ?? 0;
+    const x = ball.x+ball.width/2, y = ball.y+ball.height*.42;
+    const r = ball.width*.46, spread = ease((p-.28)/.72);
+    const reach = Math.hypot(Math.max(x,w-x),Math.max(y,h-y));
+    const radius = r + spread*spread*reach;
+    fx.save();
+    if (p>0) {
+      const glow = fx.createRadialGradient(x,y,0,x,y,1.35*radius);
+      glow.addColorStop(0,"#fffde8");
+      glow.addColorStop(.42,"#ffedc7a8");
+      glow.addColorStop(.75,"#c0deff70");
+      glow.addColorStop(1,"#c0deff00");
+      fx.globalAlpha = ease(p/.65);
+      fx.fillStyle = glow;
+      fx.fillRect(0,0,w,h);
+      fx.fillStyle = "#fff";
+    }
+    // Пока вихрь внутри, его нижний край скрыт подставкой.
+    fx.beginPath();
+    fx.rect(x-radius,y-radius,2*radius,radius+ball.height*.315+spread*reach);
+    fx.clip();
+    fx.beginPath();
+    fx.arc(x,y,radius,0,Math.PI*2);
+    fx.clip();
+    for(let i=0;i<48+p*180;i++){
+      const [u,v,z]=snow[i];
+      const distance = Math.sqrt(v)*(r+(radius-r)*(.5+z*.5));
+      const angle = 6.28*u+t*.48+p*p*(2.5+z*3);
+      const alpha = clamp((48+p*180-i)/12);
+      flake(x+Math.cos(angle)*distance,y+Math.sin(angle)*distance,1+z*1.6+spread*z*10,alpha*(.45+.54*z));
+    }
+    fx.restore();
   }
 
   function spark(x,y,r,alpha) {
@@ -186,10 +200,10 @@ const scene = (() => {
     }
     ctx.globalAlpha=1;
   }
-  function footfall(contact, kind) {
-    if(step===contact) return;
-    step=contact;
-    if(kind) snowSound(kind);
+  function cue(id, kind) {
+    if(lastCue===id) return;
+    lastCue=id;
+    if(kind) playSound(kind);
   }
 
   // Сугроб собран рядами по сетке в тех же оттенках, что и дорожка.
@@ -253,7 +267,7 @@ const scene = (() => {
       }else{
         const settle=ease((t-landing)/.17);
         sprite(jump,jumpFrames[5],cx,24+settle*12,340);
-        footfall("landing","land");
+        cue("landing","land");
         drift(cx-120,43,9);
         drift(cx+140,41,7,true);
         if(t-landing<.43){
@@ -315,7 +329,7 @@ const scene = (() => {
           ctx.fillStyle="rgba(255,255,255,"+(.3*(1-k))+")";
           ctx.fillRect(man+46+77*k, -452-k*(35+snow[i][0]*41)+snow[i][1]*16,10+k*16,9+k*9);
         }
-        if(t>1.3 && t<2.75)footfall(Math.floor((t-1.3)*1.5),"walk");
+        if(t>1.3 && t<2.75)cue(Math.floor((t-1.3)*1.5),"walk");
       }
       if(girl<width/2+230 && t<14.02){
         const crouch = ease((t-10.85)/.55)*(1-ease((t-12.65)/.55));
@@ -350,7 +364,7 @@ const scene = (() => {
       sprite(dog,dogs[f],dogX,dogY-y,size,leaving,t>1.7&&t<3?Math.sin(t*18)*.04:0);
       if(running) {
         const beat=Math.floor((t-3-stride/3)*2/stride);
-        footfall("paw"+beat,leap || f===0 ? null : "run");
+        cue("paw"+beat,leap || f===0 ? null : "run");
         if(!leap && f!==0)snowPuff(px-45,3,t*3,135);
       }
       if(t>=8 && t<8.6)snowPuff(px+55,0,t*2,-108);
@@ -380,14 +394,19 @@ const scene = (() => {
       sprite(pose===null ? actors : reunion,picture,0,0,height+Math.sin(t*4)*2);
       if(!map && py>=0)circle();
       if(map)sprite(dog,dogs[3],-Math.min(175,width*.34),20,186+Math.abs(Math.sin(t*4))*8);
-      if(!map&&t>3.64&&t<5.4)heart(0,-height-70-Math.sin(t*3)*11,10);
+      if (!map) {
+        const heartAt=3.64;
+        // Пик звука наступает через 0,28 с и совпадает с появлением сердца.
+        if(t>=heartAt-.28 && t<4.2)cue("kiss","kiss");
+        if(t>=heartAt && t<5.4)heart(0,-height-70-Math.sin(t*3)*11,10);
+      }
     }
     ctx.restore();
   }
 
   function animate(now) {
     requestAnimationFrame(animate);
-    if(now-last<30 || document.hidden)return;
+    if((!passage && now-last<30) || document.hidden)return;
     last=now;
     const t=Math.max(0,(now-start)/1000);
     fx.clearRect(0,0,w,h);
@@ -402,23 +421,17 @@ const scene = (() => {
   return {
     enter(id,part){
       start=performance.now();
-      screen=id;mode=part;flight=0;shake=0;step=-1;
+      screen=id;mode=part;flight=0;passage=null;lastCue=null;
       resize();
       if(id==="park")park(0);
     },
-    setFootsteps(fn){snowSound=fn;},
+    setSound(fn){playSound=fn;},
     takeOff(){flight=performance.now();},
     dive(){
-      shake=performance.now();
-      const cx=ball.x+ball.width/2, cy=ball.y+ball.height*.42;
-      const zoom=Math.min(8,Math.max(w,h)/ball.width);
-      return $("bedroom").animate([
-        {transform:"none"},
-        {transform:"scale(1.055) rotate(-.45deg)",offset:.11},
-        {transform:"scale(1.08) rotate(.3deg)",offset:.2},
-        {transform:"scale(1.12)",offset:.29,easing:"cubic-bezier(.56,.07,.74,.64)"},
-        {transform:"translate("+(w/2-cx)+"px,"+(h/2-cy)+"px) scale("+zoom+")"}
-      ],{duration:1860,fill:"forwards"});
+      passage=$("white").animate([
+        {opacity:0},{opacity:0,offset:.46,easing:"ease-in-out"},{opacity:1}
+      ],{duration:1480,fill:"forwards"});
+      return passage;
     }
   };
 })();

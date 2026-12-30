@@ -1,0 +1,9 @@
+{
+  "name": "for-lesya",
+  "main": "telegram.mjs",
+  "compatibility_date": "2025-06-01",
+  "workers_dev": true,
+  "vars": {
+    "SITE_ORIGIN": "https://arsuno.github.io"
+  }
+}

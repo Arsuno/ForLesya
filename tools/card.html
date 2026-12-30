@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Для Леси · карточка для печати</title>
+  <style>
+    @font-face { font-family: Marck; src: url(../docs/fonts/MarckScript.ttf) }
+    @font-face { font-family: Manrope; src: url(../docs/fonts/Manrope.ttf) }
+    * { box-sizing: border-box }
+    body { margin: 0; background: #e7ebf3; color: #172751; font: 16px/1.5 Manrope,sans-serif }
+    main { display: flex; padding: 32px 16px; justify-content: center; gap: 48px; align-items: center; flex-wrap: wrap }
+    aside { max-width: 425px; width: 100% }
+    h1 { font-size: 30px; margin: 0 }
+    label { display: block; margin-top: 20px; font-size: 14px }
+    input, button { font: inherit; border: 0; border-radius: 12px; padding: 12px 15px }
+    input { width: 100%; margin-top: 5px; background: #fff; color: inherit; border: 1px solid #bec9e2 }
+    button { background: #182b55; color: white; margin: 5px 0; cursor: pointer }
+    button:disabled { opacity: .4 }
+    #error { color: #8e2738 }
+    #sheet { width: min(105mm, 100%); container-type: inline-size; position: relative; box-shadow: 0 18px 44px #12245030 }
+    #card { position: relative; width: 100%; aspect-ratio: 105/148; text-align:center; color: #fff3da; overflow: hidden }
+    img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1 }
+    #card { isolation: isolate }
+    h2 { font: 400 14cqw/1 Marck,cursive; margin: 0; padding-top: 19cqw; transform: rotate(-4deg); color: #ffdda6 }
+    #qr { width: 46%; margin: 5cqw auto 0; box-shadow: 0 2cqw 6cqw #06153940; border-radius: 3cqw }
+    svg { display: block; width: 100% }
+    #card p { font-size: 3.8cqw; margin: 4.2cqw 0 0; text-shadow: 0 1px 5px #0e2656 }
+    #card p span { color: #ffdb9a; margin: 0 1.4cqw }
+    @page { size: 105mm 148mm; margin: 0 }
+    @media print {
+      body { background: white; print-color-adjust: exact; -webkit-print-color-adjust: exact }
+      main { padding: 0; gap: 0; display: block }
+      aside { display: none }
+      #sheet { box-shadow: none; width: 105mm; height: 148mm }
+      .a4 #sheet { margin: auto; top: 74.5mm }
+      .a4 #sheet::after, .a4 #sheet::before { content: ""; position: absolute; inset: -5mm 0; border-inline: .18mm solid #555 }
+      .a4 #sheet::before { inset: 0 -5mm; border: 0; border-block: .18mm solid #555 }
+      #card { z-index: 1; background: white }
+    }
+  </style>
+  <style id="paper"></style>
+</head>
+<body>
+  <main>
+    <aside>
+      <h1>Карточка для Леси</h1>
+      <p>Проверь адрес после публикации. Прежде чем дарить открытку, отсканируй код телефоном и пройди все шаги.</p>
+      <label>Адрес сайта
+        <input id="url" type="url" value="https://arsuno.github.io/ForLesya/" required>
+      </label>
+      <label>Ключ приглашения для бота (необязательно)
+        <input id="key" type="password" value="" autocomplete="off" placeholder="INVITE_KEY">
+      </label>
+      <p>Код создаётся в браузере. Ключ должен совпадать с INVITE_KEY в настройках Worker. Не публикуй готовый QR-код.</p>
+      <p id="error" role="alert"></p>
+      <button onclick="printCard(false)">Печать A6</button>
+      <button onclick="printCard(true)">На листе A4</button>
+      <button id="save">Скачать QR в SVG</button>
+    </aside>
+    <div id="sheet">
+      <article id="card">
+        <img src="../docs/assets/sky-mobile.webp" alt="">
+        <h2>Для Леси</h2>
+        <div id="qr"></div>
+        <p><span>✦</span> Наведи камеру на код <span>✦</span></p>
+      </article>
+    </div>
+  </main>
+  <script src="../tools/vendor/qrcode.js"></script>
+  <script>
+    const qr = document.getElementById("qr");
+    const error = document.getElementById("error");
+    function refresh() {
+      qr.replaceChildren();
+      error.textContent = "";
+      try {
+        const url = new URL(document.getElementById("url").value.trim());
+        if (url.protocol !== "https:" || url.username || url.password) throw Error();
+        const key = document.getElementById("key").value.trim();
+        if (key && !/^[A-Za-z0-9_-]{20,80}$/.test(key)) throw Error();
+        url.hash = key ? "key=" + key : "";
+        const code = qrcode(0, "H");
+        code.addData(url.href, "Byte");
+        code.make();
+        const n = code.getModuleCount();
+        const size = n + 10;
+        let cells = "";
+        for (let y = 0; y < n; y++) {
+          for (let x = 0; x < n; x++) {
+            if (code.isDark(y, x)) cells += "M" + (x+5) + " " + (y+5) + "h1v1h-1Z";
+          }
+        }
+        qr.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size + ' ' + size + '" width="600" height="600" style="height:auto"><rect width="100%" height="100%" rx="3" fill="#fffcf4"/><path fill="#102457" d="' + cells + '"/></svg>';
+      } catch {
+        error.textContent = "Проверь HTTPS-адрес и ключ. Для ключа подходят от 20 до 80 латинских букв, цифры, дефис и нижнее подчёркивание.";
+      }
+      document.querySelectorAll("button").forEach(button => button.disabled = !qr.firstChild);
+    }
+
+    function printCard(a4) {
+      document.body.classList.toggle("a4", a4);
+      document.getElementById("paper").textContent = a4 ? "@page {size: A4; margin: 0}" : "";
+      window.print();
+    }
+
+    document.getElementById("save").onclick = () => {
+      const file = new Blob([qr.innerHTML], {type: "image/svg+xml"});
+      const link = document.createElement("a");
+      link.download = "ForLesya.svg";
+      link.href = URL.createObjectURL(file);
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    };
+    document.querySelectorAll("input").forEach(input => input.oninput = refresh);
+    refresh();
+  </script>
+</body>
+</html>

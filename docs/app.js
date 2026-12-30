@@ -5,6 +5,9 @@
   const bot = Boolean(plan.endpoint && key);
   const form = $("answer"), sound = $("sound"), send = $("send");
   const music = $("music"), piano = $("piano");
+  const tap = $("tap"), dodge = $("dodge"), woof = $("bark"), kiss = $("kiss");
+  const cinema = $("cinema"), film = $("film");
+  const pastaWindow = $("pastaWindow"), pastaVideo = $("pastaVideo"), pastaToggle = $("pastaToggle");
   document.title=plan.name+" · Для моего любимого Лисёнка ♥";
   const lines = [
     ["Арсений", "УРА УРА, Я ТАК СОСКУЧИЛСЯ!", 0],
@@ -27,24 +30,35 @@
     toast = setTimeout(() => { $("notice").textContent = ""; }, 3200);
   }
 
+  function effect(clip) {
+    if (muted || document.hidden) return;
+    clip.currentTime = 0;
+    clip.play().catch(() => {});
+  }
+  // Одно нажатие, даже если внутри кнопки есть картинка или SVG.
+  document.addEventListener("click", event => {
+    const control = event.target.closest("button, input, textarea, #hello, #moment");
+    if (!control || control.disabled || control === sound || control.id === "no") return;
+    if (control.closest(".flying, .entering, .turning") || (control.id === "moment" && index === 3)) return;
+    effect(tap);
+  }, true);
+
   function bark() {
-    if (muted) return;
-    $("bark").currentTime = 0;
-    $("bark").play().catch(() => {});
+    effect(woof);
     if (!reduced.matches && current()==="loading") {
       $("puppy").animate([{rotate:"0deg"},{rotate:"-10deg",translate:"0 -14px"},{rotate:"0deg"}],260);
     }
   }
   $("puppy").onclick = $("pet").onclick = bark;
   let foot = 0;
-  scene.setFootsteps((kind) => {
+  scene.setSound((kind) => {
     if (muted || document.hidden) return;
+    if (kind === "kiss") return effect(kiss);
     const sound = steps[foot++ % steps.length];
-    sound.currentTime = 0;
     sound.preservesPitch = false;
     sound.playbackRate = kind==="walk" ? .79 : kind==="land" ? .87 : 1.07;
     sound.volume = kind==="land" ? .98 : kind==="walk" ? .73 : .58;
-    sound.play().catch(() => {});
+    effect(sound);
   });
 
   function soundIcon() {
@@ -56,14 +70,15 @@
   function score(quiet = ["letter","reply"].includes(current())) {
     clearInterval(fade);
     if (!started || muted || document.hidden) {
-      music.pause(); piano.pause(); $("bark").pause();
-      steps.forEach(step => step.pause());
+      music.pause(); piano.pause();
+      [woof, tap, dodge, kiss, ...steps].forEach(clip => clip.pause());
+      if (document.hidden && cinema.open) film.pause();
       soundIcon();
       return;
     }
     const next = quiet ? piano : music;
     const prev = quiet ? music : piano;
-    const target = quiet ? .32 : .38;
+    const target = (quiet ? .32 : .38) * .7;
     if(next.paused){
       next.volume = 0;
       next.play().then(soundIcon).catch(() => {
@@ -91,8 +106,72 @@
     muted = started ? !muted : false;
     started = true;
     score();
+    effect(tap);
   };
-  document.addEventListener("visibilitychange", () => score());
+  // Пока открыт ноутбук, маленькое видео ждёт или остаётся на том же кадре.
+  let pastaActive = false, pastaPaused = false;
+  function syncPasta() {
+    pastaWindow.hidden = !pastaActive || cinema.open || document.hidden;
+    if (pastaWindow.hidden || pastaPaused) {
+      pastaVideo.pause();
+      return;
+    }
+    pastaVideo.play().catch(() => {
+      // При запрете автозапуска остаётся кнопка воспроизведения.
+      if (!pastaWindow.hidden && pastaVideo.paused) pastaPaused = true;
+    });
+  }
+  function closePasta() {
+    if (pastaWindow.contains(document.activeElement)) $("room").focus({preventScroll:true});
+    pastaActive = false;
+    syncPasta();
+  }
+  pastaToggle.onclick = () => {
+    pastaPaused = !pastaVideo.paused;
+    syncPasta();
+  };
+  pastaVideo.onplaying = pastaVideo.onpause = () => {
+    pastaToggle.classList.toggle("playing", !pastaVideo.paused);
+    pastaToggle.setAttribute("aria-label", pastaVideo.paused ? "Воспроизвести видео" : "Приостановить видео");
+  };
+  pastaVideo.onended = $("closePasta").onclick = closePasta;
+  pastaVideo.onerror = () => {
+    if (pastaActive) {
+      closePasta();
+      notice("Не удалось загрузить видео со щенком");
+    }
+  };
+  document.addEventListener("visibilitychange", () => {
+    score();
+    syncPasta();
+  });
+
+  $("laptop").onclick = () => {
+    if (cinema.open || $("bedroom").classList.contains("entering")) return;
+    $("closeFilm").before(sound);
+    cinema.showModal();
+    syncPasta();
+    woof.pause();
+    $("filmError").hidden = true;
+    if (film.error) film.load();
+    film.currentTime = 0;
+    film.play().catch(error => {
+      // Если браузер запретил автозапуск, остаётся штатная кнопка воспроизведения.
+      if (cinema.open && error.name === "NotSupportedError") $("filmError").hidden = false;
+    });
+  };
+  film.onerror = () => { $("filmError").hidden = false; };
+  $("closeFilm").onclick = () => cinema.close();
+  cinema.onclick = event => {
+    if (event.target === cinema) cinema.close();
+  };
+  cinema.onclose = () => {
+    if (cinema.open) return;
+    film.pause();
+    if (film.readyState) film.currentTime = 0;
+    document.querySelector("header").append(sound);
+    syncPasta();
+  };
 
   function later(ms,fn){
     clearTimeout(timer);
@@ -100,6 +179,8 @@
   }
   function show(id,options={}) {
     clearTimeout(timer);
+    if(current()==="room") closePasta();
+    if(current()==="park") kiss.pause();
     if(current()==="city" && id!=="park") $("tree").getAnimations().forEach(animation=>animation.cancel());
     $(current()).hidden=true;
     document.body.dataset.screen=id;
@@ -119,7 +200,9 @@
   $("back").onclick=()=>back?.();
   $("skip").onclick=()=>skip?.();
   document.addEventListener("keydown", event=>{
-    if(event.key==="Escape" && !$("back").disabled) back?.();
+    if(cinema.open) return;
+    if(event.key==="Escape" && !pastaWindow.hidden) return $("closePasta").click();
+    if(event.key==="Escape" && !$("back").hidden) $("back").click();
     if(event.target.nodeName!=="SECTION" || event.repeat) return;
     if(!["Enter"," ","ArrowRight"].includes(event.key)) return;
     const primary = {hello:"start",room:"globe",story:$("flip").hidden?"speech":"flip"};
@@ -136,6 +219,13 @@
   function bedroom(){
     $("bedroom").classList.remove("entering");
     show("room",{back:cover});
+    later(10000, () => {
+      pastaActive = true;
+      pastaPaused = false;
+      if (pastaVideo.error) pastaVideo.load();
+      pastaVideo.currentTime = 0;
+      syncPasta();
+    });
   }
   $("hello").onclick=()=>{
     if($("hello").classList.contains("flying"))return;
@@ -152,17 +242,15 @@
   function travel(){
     const bed = $("bedroom");
     if(bed.classList.contains("entering"))return;
+    clearTimeout(timer);
+    closePasta();
     bed.classList.add("entering");
     $("back").hidden = true;
     back=null;
     if(reduced.matches)return city();
-    const dive=scene.dive();
-    const flash=$("white").animate([{opacity:0},{opacity:1}],{
-      delay:1240,duration:620,easing:"ease-in",fill:"forwards"
-    });
+    const flash=scene.dive();
     flash.onfinish=()=>{
       city();
-      dive.cancel();
       flash.cancel();
       $("white").animate([{opacity:1},{opacity:0}],{duration:760,easing:"ease-out"});
     };
@@ -212,8 +300,13 @@
   $("speech").onclick=nextLine;
   $("moment").onclick=nextLine;
   $("yes").onclick=()=>dialog(4);
+  let lastDodge = -Infinity;
   function evade(event){
     event.preventDefault();
+    const now=performance.now();
+    if(now-lastDodge<160)return;
+    lastDodge=now;
+    effect(dodge);
     const no=$("no"), yes=$("yes").getBoundingClientRect();
     const rect=no.getBoundingClientRect();
     const transform=getComputedStyle(no).transform;
@@ -224,7 +317,8 @@
   }
   $("no").onpointerenter=e=>{if(e.pointerType==="mouse"&&!reduced.matches)evade(e);};
   $("no").onpointerdown=evade;
-  $("no").onclick=evade;
+  // Нажатие пальцем уже обработано на pointerdown, click оставляем для клавиатуры.
+  $("no").onclick=e=>{if(e.detail===0)evade(e);};
 
   function foldMap(reverse){
     const done=()=>reverse?dialog(5):choosePlace();
@@ -411,7 +505,7 @@
   ];
   const duration=captions.at(-1)[0];
   scene.enter("loading");
-  for(const name of [innerWidth<=innerHeight?"room-tall":"room","moscow",...pictures,"map","places"]){
+  for(const name of [matchMedia("(max-aspect-ratio:5/4)").matches?"room-tall":"room","moscow",...pictures,"map","places"]){
     const image=new Image();
     image.fetchPriority="low";
     image.src="assets/"+name+".webp";

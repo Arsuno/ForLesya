@@ -23,10 +23,14 @@
       <path fill="#ac1e48" d="M13 4h1v3h-1v1h-1v1h-1v1h-1v1H9v1H8v1H7v-1H6v-1h2v-1h2V9h1V8h1V7h1z"/>
     </symbol>
     <symbol id="arrow" viewBox="0 0 12 12"><path d="M5 1h2v2H5v2h7v2H5v2h2v2H5V9H3V7H1V5h2V3h2z"/></symbol>
+    <symbol id="cross" viewBox="0 0 12 12"><path d="M1 1h2v2H1zm8 0h2v2H9zM3 3h2v2H3zm4 0h2v2H7zM5 5h2v2H5zM3 7h2v2H3zm4 0h2v2H7zM1 9h2v2H1zm8 0h2v2H9z"/></symbol>
   </svg>
   <audio loop preload="auto" id="music" src="assets/nocturne.mp3"></audio>
   <audio loop preload="none" id="piano" src="assets/piano.mp3"></audio>
-  <audio preload="auto" id="bark" src="assets/bark.mp3"></audio>
+  <audio preload="auto" id="bark" src="assets/poshik-bark.wav"></audio>
+  <audio preload="auto" id="tap" src="assets/tap.wav"></audio>
+  <audio preload="auto" id="dodge" src="assets/dodge.wav"></audio>
+  <audio preload="auto" id="kiss" src="assets/kiss.wav"></audio>
   <header>
     <button id="back" class="icon" aria-label="Назад" hidden><svg><use href="#arrow"/></svg></button>
     <button id="skip" class="small" hidden>Пропустить <span aria-hidden="true">▸▸</span></button>
@@ -61,12 +65,15 @@
     <section id="room" hidden aria-label="Наша спальня">
       <div id="bedroom">
         <div class="window"></div>
-        <span class="laptop"></span><span class="steam"></span><span class="steam second"></span>
+        <button id="laptop" aria-label="Посмотреть видео на ноутбуке" aria-haspopup="dialog" aria-controls="cinema">
+          <span class="laptop-screen"><svg viewBox="0 0 9 11" aria-hidden="true"><path d="M0 0h2v1h2v1h1v1h2v1h2v3H7v1H5v1H4v1H2v1H0z"/></svg></span>
+        </button>
+        <span class="steam"></span><span class="steam second"></span>
         <button id="pet" aria-label="Погладить Пошика"></button>
         <button id="globe" aria-label="Заглянуть внутрь снежного шара">
           <span class="glass"></span><span class="engraving">А + О</span>
         </button>
-        <div id="hint">Кажется, внутри что-то есть…</div>
+        <button id="hint">Кажется, внутри <span>что-то есть…</span></button>
       </div>
     </section>
     <section id="city" hidden aria-label="Внутри снежного шара. Зимняя Москва">
@@ -159,6 +166,27 @@
     <div id="white"></div>
     <div id="fold" hidden><div class="paper-map"><svg class="heart"><use href="#heart"/></svg></div></div>
   </main>
+  <aside id="pastaWindow" aria-labelledby="pastaCaption" hidden>
+    <video id="pastaVideo" muted playsinline preload="none" src="assets/pasta.mp4" aria-label="Щенок танцует на доске для сёрфинга"></video>
+    <p id="pastaCaption">Чисто я когда Леся приготовила макароны с тушёнкой</p>
+    <button id="pastaToggle" aria-label="Воспроизвести видео">
+      <svg viewBox="0 0 9 11" aria-hidden="true"><path d="M0 0h2v1h2v1h1v1h2v1h2v3H7v1H5v1H4v1H2v1H0z"/></svg>
+    </button>
+    <button id="closePasta" class="close-video" aria-label="Закрыть видео со щенком">
+      <svg aria-hidden="true"><use href="#cross"/></svg>
+    </button>
+  </aside>
+  <dialog id="cinema" aria-labelledby="filmTitle">
+    <div class="film-bar">
+      <svg class="heart" aria-hidden="true"><use href="#heart"/></svg>
+      <span id="filmTitle">Презентация</span>
+      <button id="closeFilm" class="close-video" aria-label="Закрыть видео" autofocus>
+        <svg aria-hidden="true"><use href="#cross"/></svg>
+      </button>
+    </div>
+    <video id="film" playsinline controls preload="none" src="assets/laptop.mp4" aria-labelledby="filmTitle"></video>
+    <p id="filmError" role="alert" hidden>Не удалось воспроизвести видео. <a href="assets/laptop.mp4">Открыть файл</a></p>
+  </dialog>
   <div id="notice" role="status"></div>
 </body>
 </html>
