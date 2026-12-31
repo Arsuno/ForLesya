@@ -33,6 +33,17 @@ test("All nine cards produce distinct, valid replies", () => {
   }
 });
 
+test("Additional places are distinct and included in the Telegram reply", async t => {
+  const network = t.mock.method(globalThis, "fetch", async () => Response.json({ ok: true }));
+  for (const extraIds of [null, "ice", ["dinner"], ["ice", "ice"], ["custom"]]) {
+    assert.equal((await call({ ...answer, extraIds })).status, 400);
+  }
+  assert.equal((await call({ ...answer, extraIds: ["ice", "secret"] })).status, 200);
+  assert.equal(network.mock.calls.length, 1);
+  const { text } = JSON.parse(network.mock.calls[0].arguments[1].body);
+  assert.match(text, /«Ужин вдвоём», «Каток», «Мой сюрприз»/);
+});
+
 test("Moscow day boundary, leap days and optional fields", () => {
   const now = new Date("2028-02-28T21:05:00Z");
   assert.equal(meeting.today(now), "2028-02-29");

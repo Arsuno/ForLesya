@@ -6,15 +6,14 @@
   const form = $("answer"), sound = $("sound"), send = $("send");
   const music = $("music"), piano = $("piano");
   const tap = $("tap"), dodge = $("dodge"), woof = $("bark"), kiss = $("kiss");
-  const cinema = $("cinema"), film = $("film");
   const pastaWindow = $("pastaWindow"), pastaVideo = $("pastaVideo"), pastaToggle = $("pastaToggle");
   document.title=plan.name+" · Для моего любимого Лисёнка ♥";
   const lines = [
     ["Арсений", "УРА УРА, Я ТАК СОСКУЧИЛСЯ!", 0],
     ["Олеся", "И я очень соскучилась)", 1],
-    ["Олеся", "Ну что? Какой у нас план на каникулы?", 1],
-    ["Арсений", "Я тут кое-что придумал… Пойдёшь со мной на свидание?", 2],
-    ["Арсений", "Давай выберем вместе?", 2],
+    ["Арсений", "Наконец то все подарки упакованы, можно найти время и на нас)", 1],
+    ["Олеся", "Согласна! Какой у нас план?", 1],
+    ["Арсений", "Я тут накидал интересные варианты) Давай вместе выберем куда пойдем на свидание?", 2],
     ["Арсений", "Лесь…", 3],
     ["Арсений", "Посмотри, что там с другой стороны.", 3],
   ];
@@ -39,7 +38,7 @@
   document.addEventListener("click", event => {
     const control = event.target.closest("button, input, textarea, #hello, #moment");
     if (!control || control.disabled || control === sound || control.id === "no") return;
-    if (control.closest(".flying, .entering, .turning") || (control.id === "moment" && index === 3)) return;
+    if (control.closest(".flying, .entering, .turning") || (control.id === "moment" && $("speech").disabled)) return;
     effect(tap);
   }, true);
 
@@ -72,7 +71,6 @@
     if (!started || muted || document.hidden) {
       music.pause(); piano.pause();
       [woof, tap, dodge, kiss, ...steps].forEach(clip => clip.pause());
-      if (document.hidden && cinema.open) film.pause();
       soundIcon();
       return;
     }
@@ -108,10 +106,9 @@
     score();
     effect(tap);
   };
-  // Пока открыт ноутбук, маленькое видео ждёт или остаётся на том же кадре.
   let pastaActive = false, pastaPaused = false;
   function syncPasta() {
-    pastaWindow.hidden = !pastaActive || cinema.open || document.hidden;
+    pastaWindow.hidden = !pastaActive || document.hidden;
     if (pastaWindow.hidden || pastaPaused) {
       pastaVideo.pause();
       return;
@@ -146,33 +143,6 @@
     syncPasta();
   });
 
-  $("laptop").onclick = () => {
-    if (cinema.open || $("bedroom").classList.contains("entering")) return;
-    $("closeFilm").before(sound);
-    cinema.showModal();
-    syncPasta();
-    woof.pause();
-    $("filmError").hidden = true;
-    if (film.error) film.load();
-    film.currentTime = 0;
-    film.play().catch(error => {
-      // Если браузер запретил автозапуск, остаётся штатная кнопка воспроизведения.
-      if (cinema.open && error.name === "NotSupportedError") $("filmError").hidden = false;
-    });
-  };
-  film.onerror = () => { $("filmError").hidden = false; };
-  $("closeFilm").onclick = () => cinema.close();
-  cinema.onclick = event => {
-    if (event.target === cinema) cinema.close();
-  };
-  cinema.onclose = () => {
-    if (cinema.open) return;
-    film.pause();
-    if (film.readyState) film.currentTime = 0;
-    document.querySelector("header").append(sound);
-    syncPasta();
-  };
-
   function later(ms,fn){
     clearTimeout(timer);
     timer=setTimeout(fn,ms);
@@ -200,7 +170,7 @@
   $("back").onclick=()=>back?.();
   $("skip").onclick=()=>skip?.();
   document.addEventListener("keydown", event=>{
-    if(cinema.open) return;
+    if (!$("fold").hidden) return;
     if(event.key==="Escape" && !pastaWindow.hidden) return $("closePasta").click();
     if(event.key==="Escape" && !$("back").hidden) $("back").click();
     if(event.target.nodeName!=="SECTION" || event.repeat) return;
@@ -282,8 +252,8 @@
     const [speaker,line,picture]=lines[i];
     $("speaker").textContent=speaker;
     $("line").textContent=line;
-    $("speech").disabled=i===3;
-    $("replies").hidden=i!==3;
+    $("speech").disabled=i===4;
+    $("replies").hidden=i!==4;
     $("no").style.transform="";
     $("flip").hidden=i!==6;
     $("flip").classList.remove("turning");
@@ -293,13 +263,13 @@
   }
   function nextLine(){
     if(index===1)return park("kiss",6200,()=>dialog(2));
-    if(index===4)return park("unfold",3000,()=>foldMap(false));
+    if(index===4)return;
     if(index===6)return turn();
-    if(index!==3 && index!==6)dialog(index+1);
+    dialog(index+1);
   }
   $("speech").onclick=nextLine;
   $("moment").onclick=nextLine;
-  $("yes").onclick=()=>dialog(4);
+  $("yes").onclick=()=>park("unfold",3000,()=>foldMap(false));
   let lastDodge = -Infinity;
   function evade(event){
     event.preventDefault();
@@ -320,25 +290,35 @@
   // Нажатие пальцем уже обработано на pointerdown, click оставляем для клавиатуры.
   $("no").onclick=e=>{if(e.detail===0)evade(e);};
 
-  function foldMap(reverse){
+  async function foldMap(reverse){
     const done=()=>reverse?dialog(5):choosePlace();
-    if(reduced.matches)return done();
     const fold=$("fold");
+    if(!fold.hidden)return;
+    clearTimeout(timer);
+    if(reduced.matches)return done();
     skip=back=null;
     $("skip").hidden=$("back").hidden=true;
+    const source=$(current());
+    source.inert=true;
     fold.hidden=false;
-    fold.style.pointerEvents="auto";
-    const map=fold.firstElementChild;
-    const k=4*Math.max(innerWidth,innerHeight)/map.offsetWidth;
-    const frames=[
-      {transform:"scale(.15) rotateY(88deg)",opacity:0},
-      {transform:"scale(1) rotateY(0)",opacity:1,offset:.36},
-      {transform:"scale(1.13) rotateY(-12deg)",opacity:1,offset:.54},
-      {transform:"scale("+k+")",opacity:1}
+    // Меняем сцену, когда карта полностью закрывает экран.
+    const expand=[
+      {transform:"translateY(9%) scale(.22) rotate(-4deg)",opacity:0},
+      {transform:"translateY(2%) scale(.54) rotate(-1deg)",opacity:1,offset:.4},
+      {transform:"none",opacity:1}
     ];
-    map.animate(frames,{duration:1370,direction:reverse?"reverse":"normal",easing:"ease-in-out"});
-    later(reverse?160:1200,done);
-    setTimeout(()=>{fold.hidden=true;fold.style.pointerEvents="";},1370);
+    const fade=[{opacity:1},{opacity:0}];
+    const play=(frames,duration)=>fold.firstElementChild.animate(frames,{
+      duration,direction:reverse?"reverse":"normal",easing:"ease-in-out"
+    }).finished;
+    try{
+      await (reverse?play(fade,240):play(expand,850));
+      done();
+      await (reverse?play(expand,850):play(fade,240));
+    }finally{
+      fold.hidden=true;
+      source.inert=false;
+    }
   }
 
   function choosePlace(){
@@ -347,8 +327,26 @@
   function setArt(node,i) {
     node.style.setProperty("--x",(0.5+(i%3)*49.5)+"%");
     node.style.setProperty("--y",(0.5+Math.floor(i/3)*49.5)+"%");
-    node.style.setProperty("--cy",(9.2+Math.floor(i/3)*40.8)+"%");
+    // В широких карточках оставляем лица в кадре.
+    const crop = {tavern:84.5, capybara:87}[plan.ideas[i].id];
+    node.style.setProperty("--cy",(crop ?? 9.2+Math.floor(i/3)*40.8)+"%");
+    node.style.setProperty("--compact-y",(5+Math.floor(i/3)*45)+"%");
   }
+  const extraPlaces=plan.ideas.map(idea=>{
+    const label=document.createElement("label");
+    const input=document.createElement("input");
+    input.type="checkbox";
+    input.value=idea.id;
+    label.append(input,idea.title);
+    $("morePlaces").append(label);
+    return input;
+  });
+  function updatePlaces(){
+    const count=extraPlaces.filter(input=>input.checked).length;
+    $("extras").querySelector("summary").textContent=count?"Дополнительные места ("+count+")":"Добавить ещё места";
+    $("confirm").textContent=count?"Выбираю эти места":"Выбираю это место";
+  }
+  $("morePlaces").onchange=updatePlaces;
   plan.ideas.forEach((idea,i)=>{
     const button=document.createElement("button");
     const art=document.createElement("div");
@@ -356,11 +354,18 @@
     setArt(art,i);
     const label=document.createElement("span");
     label.textContent=idea.title;
+    if(idea.id==="cocoa")label.className="long-title";
     button.style.setProperty("--delay",i*48+"ms");
     button.style.setProperty("--tilt",[-3,1,-1.7,1.8,-1.5,2.4,-1.6,2,-2.8][i]+"deg");
     button.append(art,label);
     button.onclick=()=>{
       choice=idea;
+      for(const input of extraPlaces){
+        input.parentElement.hidden=input.value===idea.id;
+        if(input.parentElement.hidden)input.checked=false;
+      }
+      $("extras").open=extraPlaces.some(input=>input.checked);
+      updatePlaces();
       $("choice").textContent=idea.title;
       $("detail").textContent=idea.detail;
       $("date").min=meeting.today();
@@ -375,6 +380,7 @@
   form.onsubmit=event=>{
     event.preventDefault();
     const selection={id:choice.id,date:$("date").value,time:$("time").value};
+    selection.extraIds=extraPlaces.filter(input=>input.checked).map(input=>input.value);
     const issue=meeting.check(selection);
     if(issue){
       $("error").textContent=issue;
@@ -417,7 +423,7 @@
     editing=false;
     const i=plan.ideas.findIndex(idea=>idea.id===answer.id);
     setArt($("reply").querySelector(".art"),i);
-    $("summary").textContent=plan.ideas[i].title+"\n"+meeting.when(answer);
+    $("summary").textContent=meeting.titles(answer).join("\n")+"\n"+meeting.when(answer);
     $("sending").hidden=sent;
     $("thanks").textContent=sent?"Ответ отправлен!":"Наше свидание";
     $("manual").hidden=$("sendError").hidden=true;
@@ -435,6 +441,7 @@
   };
   $("edit").onclick=()=>{
     editing=true;
+    for(const input of extraPlaces)input.checked=answer.extraIds.includes(input.value);
     $("date").value=answer.date;
     $("time").value=answer.time;
     choosePlace();

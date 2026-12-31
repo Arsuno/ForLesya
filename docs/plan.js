@@ -5,14 +5,14 @@ globalThis.plan = {
   endpoint: "", // Адрес Worker, например https://date.example.workers.dev
   ideas: [
     { id: "dinner", title: "Ужин вдвоём", detail: "Выберем уютный ресторан на Патриарших и закажем две разные пасты, чтобы пробовать друг у друга." },
-    { id: "cinema", title: "Кино в ГУМе", detail: "Последний ряд, большой попкорн на двоих и прогулка по Красной площади после сеанса." },
-    { id: "walk", title: "Огни Москвы", detail: "Пройдём по Никольской под гирляндами до Зарядья. Я буду греть твои руки в своих карманах." },
-    { id: "ice", title: "Каток на ВДНХ", detail: "Возьмём коньки и будем держаться за руки. Даже если вдруг научимся кататься!" },
-    { id: "wheel", title: "Солнце Москвы", detail: "Поднимемся над вечерним городом на колесе обозрения и поищем сверху наши любимые места." },
-    { id: "cocoa", title: "Какао на Арбате", detail: "Заглянем в маленькую кофейню за горячим шоколадом. А потом выберем друг другу по десерту." },
-    { id: "gallery", title: "Третьяковка", detail: "Найдём по картине, которая напоминает нам друг о друге, и расскажем почему." },
-    { id: "city", title: "Москва-Сити", detail: "Встретим закат на смотровой площадке и сделаем первую фотографию для нашего альбома." },
-    { id: "secret", title: "Сюрприз", detail: "Место пока останется секретом. Ты просто одевайся потеплее, а я всё придумаю!" },
+    { id: "cinema", title: "Кинотеатр)", detail: "Выберем фильм, возьмём большой попкорн на двоих и займём последний ряд." },
+    { id: "walk", title: "На твой выбор)", detail: "Лесь, куда тебе давно хотелось сходить? Выбирай место, а я всё организую)" },
+    { id: "ice", title: "Каток", detail: "Возьмём коньки и будем держаться за руки. Даже если вдруг научимся кататься!" },
+    { id: "fair", title: "Гум-Ярмарка", detail: "Прогуляемся между нарядными домиками на Красной площади, согреемся горячим чаем и выберем игрушку на ёлку." },
+    { id: "cocoa", title: "Шоколадница", detail: "Заглянем в «Шоколадницу» за горячим шоколадом. А потом выберем друг другу по десерту." },
+    { id: "tavern", title: "Ведьмачье кафе", detail: "Заглянем в таверну после долгой дороги. Закажем по зелью и сыграем в гвинт. Проигравший угощает десертом)" },
+    { id: "capybara", title: "Капибара кафе", detail: "Познакомимся с капибарами и попробуем перенять у них умение никуда не спешить. А потом обнимемся так же, как они на картинке)" },
+    { id: "secret", title: "Мой сюрприз", detail: "Место пока останется секретом. Ты просто одевайся потеплее, а я всё придумаю!" },
   ],
 };
 
@@ -21,8 +21,12 @@ globalThis.meeting = {
   today(now = new Date()) {
     return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Moscow" }).format(now);
   },
-  check({ id, date, time }, now = new Date()) {
-    if (!plan.ideas.some(idea => idea.id === id)) return "Выбери вариант свидания.";
+  check({ id, extraIds = [], date, time }, now = new Date()) {
+    if (!Array.isArray(extraIds) || extraIds.length >= plan.ideas.length) return "Проверь выбранные места.";
+    const ids = [id, ...extraIds];
+    if (new Set(ids).size !== ids.length || ids.some(key => !plan.ideas.some(idea => idea.id === key))) {
+      return "Проверь выбранные места.";
+    }
     if (typeof date !== "string" || typeof time !== "string") return "Проверь дату и время.";
     if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return "Проверь время.";
     if (!date) return "";
@@ -43,8 +47,10 @@ globalThis.meeting = {
     if (time) return time + " мск · день выберем вместе";
     return "О дне и времени договоримся вместе";
   },
+  titles({ id, extraIds = [] }) {
+    return [id, ...extraIds].map(key => plan.ideas.find(idea => idea.id === key).title);
+  },
   message(answer) {
-    const idea = plan.ideas.find(item => item.id === answer.id);
-    return "Я согласна на свидание! ♥\nМой выбор — «" + idea.title + "»\n" + meeting.when(answer);
+    return "Я согласна на свидание! ♥\nМой выбор — «" + meeting.titles(answer).join("», «") + "»\n" + meeting.when(answer);
   },
 };
